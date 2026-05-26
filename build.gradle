@@ -1,0 +1,62 @@
+plugins {
+    id 'java'
+    id 'com.gradleup.shadow' version '9.0.0-beta12'
+}
+
+group = 'com.booking'
+version = '1.0.0'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+repositories {
+    mavenCentral()
+}
+
+sourceSets {
+    jcstress {
+        java {
+            srcDir 'src/jcstress/java'
+        }
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
+configurations {
+    jcstressImplementation.extendsFrom implementation
+    jcstressAnnotationProcessor.extendsFrom annotationProcessor
+}
+
+dependencies {
+    jcstressImplementation 'org.openjdk.jcstress:jcstress-core:0.16'
+    jcstressAnnotationProcessor 'org.openjdk.jcstress:jcstress-core:0.16'
+
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
+}
+
+shadowJar {
+    from sourceSets.jcstress.output
+    from sourceSets.main.output
+    configurations = [project.configurations.jcstressRuntimeClasspath]
+    archiveFileName = 'jcstress.jar'
+    manifest {
+        attributes 'Main-Class': 'org.openjdk.jcstress.Main'
+    }
+}
+
+tasks.register('stressTest', JavaExec) {
+    description = 'Run jcstress concurrency tests'
+    group = 'verification'
+    dependsOn shadowJar
+    classpath = files("${layout.buildDirectory.get().asFile}/libs/jcstress.jar")
+    mainClass = 'org.openjdk.jcstress.Main'
+}
